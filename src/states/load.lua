@@ -1,4 +1,4 @@
--- D10 Shop for Dice Have No Eyes.
+-- custom-dice-mod for Dice Have No Eyes.
 local supported_build = "2026.11.27-76d72f4"
 local entry_path = "src/states/load.lua"
 
@@ -294,11 +294,11 @@ if BUILD_ID == supported_build then
 	local ok, patches = pcall(prepare_patches)
 	if ok then
 		enable(patches)
-		print("D10 Shop enabled for " .. BUILD_ID)
+		print("custom-dice-mod enabled for " .. BUILD_ID)
 	else
-		print("D10 Shop skipped: " .. tostring(patches))
+		print("custom-dice-mod skipped: " .. tostring(patches))
 	end
 else
-	print("D10 Shop uses the original game for build " .. tostring(BUILD_ID))
+	print("custom-dice-mod uses the original game for build " .. tostring(BUILD_ID))
 end
 return boot(...)

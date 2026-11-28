@@ -1,10 +1,10 @@
-# D10 Shop
+# custom-dice-mod
 
 Прототип для Steam-сборки **2026.11.27-76d72f4**. В обычном магазине всегда есть одна кость **d10** за **9 ¥**, в том числе после обновления товаров. У неё десять граней со значениями 1–10 и один эффект Bust на первой грани. Кость использует бирюзовый корпус на основе d8 и цифры вместо точек. Значения 9 и 10 участвуют в комбинациях.
 
 ## Установка
 
-Скачай `D10-Shop-v0.1.N.zip` из **Releases** и импортируй через Mod Manager или распакуй при закрытой игре в папку сохранений. Архив устанавливает `src/states/load.lua`.
+Скачай `Custom-Dice-Mod-v0.1.N.zip` из **Releases** и импортируй через Mod Manager или распакуй при закрытой игре в папку сохранений. Архив устанавливает `src/states/load.lua`. Обновлённый Mod Manager показывает мод под именем **custom-dice-mod**.
 
 - Windows — `%APPDATA%\dice_have_no_eyes\`.
 - Steam Proton — `steamapps/compatdata/4535880/pfx/drive_c/users/steamuser/AppData/Roaming/dice_have_no_eyes/` в библиотеке Steam.

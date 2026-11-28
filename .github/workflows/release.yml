@@ -1,4 +1,4 @@
-name: Release D10 Shop
+name: Release custom-dice-mod
 
 on:
   push:
@@ -8,7 +8,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: d10-shop-release
+  group: custom-dice-mod-release
   queue: max
 
 jobs:
@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           git cat-file -e "$GITHUB_SHA:src/states/load.lua"
-          git archive --format=zip --output="$RUNNER_TEMP/D10-Shop-$VERSION.zip" "$GITHUB_SHA" src/
+          git archive --format=zip --output="$RUNNER_TEMP/Custom-Dice-Mod-$VERSION.zip" "$GITHUB_SHA" src/
 
       - name: Publish the GitHub release
         shell: bash
@@ -36,8 +36,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          archive="$RUNNER_TEMP/D10-Shop-$VERSION.zip"
-          notes="$RUNNER_TEMP/d10-shop-release.md"
+          archive="$RUNNER_TEMP/Custom-Dice-Mod-$VERSION.zip"
+          notes="$RUNNER_TEMP/custom-dice-mod-release.md"
 
           tagged_commit=$(git rev-parse --quiet --verify "refs/tags/$VERSION^{commit}" || true)
           if [[ -n "$tagged_commit" && "$tagged_commit" != "$GITHUB_SHA" ]]; then
@@ -67,4 +67,4 @@ jobs:
           } > "$notes"
 
           gh release create "$VERSION" "$archive" --target "$GITHUB_SHA" \
-            --title "D10 Shop $VERSION" --notes-file "$notes"
+            --title "custom-dice-mod $VERSION" --notes-file "$notes"
