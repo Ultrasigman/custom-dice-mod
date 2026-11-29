@@ -83,6 +83,11 @@ local face_keys = {
 	0xff0039fc, 0xffff9800, 0xff00b9ff, 0xfffcbcfc, 0xff9a450f,
 }
 
+-- The three lighting tones used by the stock d8 shadow atlas.
+local face_light = {1, 1, 1, 1}
+local face_shade = {169 / 255, 171 / 255, 199 / 255, 1}
+local face_shadow = {113 / 255, 113 / 255, 144 / 255, 1}
+
 local function d10_geometry()
 	local vertices, faces = {}, {}
 	local step = math.pi / 5
@@ -108,7 +113,7 @@ local function d10_geometry()
 	return vertices, faces
 end
 
-local function project_d10(vertices, faces, yaw, pitch, roll, scale, centre)
+local function project_d10(vertices, faces, yaw, pitch, roll, scale, centre, front_face)
 	local horizontal = vec3(math.cos(yaw), math.sin(yaw), 0)
 	local view = vec3(horizontal.x * math.cos(pitch), horizontal.y * math.cos(pitch), math.sin(pitch))
 	local right = vec3(-horizontal.y, horizontal.x, 0)
@@ -136,7 +141,9 @@ local function project_d10(vertices, faces, yaw, pitch, roll, scale, centre)
 				polygon[#polygon + 1] = points[a].x
 				polygon[#polygon + 1] = points[a].y
 			end
-			local shade = 0.54 + 0.46 * math.max(0, face.normal:dot(light))
+			local incidence = face.normal:dot(light)
+			local fully_lit = number == front_face or (not front_face and incidence > 0.82)
+			local shade = fully_lit and face_light or (incidence > 0.28 and face_shade or face_shadow)
 			visible[#visible + 1] = {polygon = polygon, colour = face_keys[number], shade = shade}
 		end
 	end
@@ -156,15 +163,15 @@ local function get_d10_art()
 	local shadow = graphics.newCanvas(columns * size, rows * size)
 	local pips = graphics.newCanvas(columns * size, rows * size)
 	local frames = {}
-	local function frame(column, row, yaw, pitch, roll, radius)
-		local projection = project_d10(vertices, faces, yaw, pitch, roll, radius, size / 2)
+	local function frame(column, row, yaw, pitch, roll, radius, front_face)
+		local projection = project_d10(vertices, faces, yaw, pitch, roll, radius, size / 2, front_face)
 		projection.x, projection.y = column * size, row * size
 		frames[#frames + 1] = projection
 	end
 
 	for number, face in ipairs(faces) do
 		local pitch = face.upper and math.rad(31) or math.rad(-31)
-		frame(number - 1, 0, face.azimuth, pitch, face.upper and 0 or math.pi, scale)
+		frame(number - 1, 0, face.azimuth, pitch, face.upper and 0 or math.pi, scale, number)
 	end
 	for i = 0, 14 do
 		local phase = i * math.pi * 2 / 15
@@ -193,19 +200,17 @@ local function get_d10_art()
 				if drawing_body then
 					graphics.setColor(colour.unpack_argb(facet.colour))
 				else
-					graphics.setColor(facet.shade, facet.shade, facet.shade, 1)
+					graphics.setColor(facet.shade)
 				end
 				graphics.polygon("fill", facet.polygon)
 			end
 			if drawing_body then
 				-- Magenta is the silhouette colour key in the game's shader.
 				graphics.setColor(1, 0, 1, 1)
-			else
-				graphics.setColor(0.60, 0.60, 0.60, 1)
-			end
-			for _, edge in pairs(view.edges) do
-				if edge.shared ~= drawing_body then
-					graphics.line(edge[1].x, edge[1].y, edge[2].x, edge[2].y)
+				for _, edge in pairs(view.edges) do
+					if not edge.shared then
+						graphics.line(edge[1].x, edge[1].y, edge[2].x, edge[2].y)
+					end
 				end
 			end
 		end
@@ -229,11 +234,11 @@ local function get_d10_art()
 	graphics.clear(0, 0, 0, 0)
 	graphics.setBlendMode("alpha", "alphamultiply")
 	pips:setFilter("nearest", "nearest")
-	local font = display:get_font_raw("quicksand_bold", 17, "normal", true)
-	graphics.setFont(font)
 	graphics.setColor(0, 0, 0, 1)
 	for value = 1, columns do
 		local label = tostring(value)
+		local font = display:get_font_raw("quicksand_bold", #label > 1 and 15 or 16, "normal", true)
+		graphics.setFont(font)
 		local x = (value - 1) * size + math.floor((size - font:getWidth(label)) / 2)
 		for row = 0, rows - 1 do
 			local y = row * size + math.floor((size - font:getHeight()) / 2) + 3
@@ -346,8 +351,13 @@ if #peeked.side_values > 6 then
 					lg.setShader()
 					lg.setBlendMode("alpha", "alphamultiply")
 					lg.setColor(table.unpack4(effect == "stuck" and dice_colours.pip_stuck or dice_colours.pip))
-					display:set_font("ui", 18)
-					display:printf(tostring(side_value), -13, -9, 26, "center")
+					local label = tostring(side_value)
+					local single_digit = #label == 1
+					display:set_font("ui", single_digit and 15 or 14)
+					local width = lg.getFont():getWidth(label) / display.print_scale
+					local max_width = single_digit and 8.5 or 12
+					lg.scale(math.min(1, max_width / width), 1)
+					display:printf(label, -20, single_digit and -7 or -6, 40, "center")
 				elseif gfx_cfg == self._gfx.dice then]])
 end
 
