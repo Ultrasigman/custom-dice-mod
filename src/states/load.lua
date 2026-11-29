@@ -248,7 +248,6 @@ local function project_die(vertices, faces, yaw, pitch, roll, scale, centre, fro
 	return {faces = visible, edges = edges}
 end
 
-local dice_sides = {10, 12, 20}
 local variants = {
 	[10] = {geometry = d10_geometry, scale = 18.9, columns = 5, number_y = 3},
 	[12] = {geometry = dodecahedron_geometry, scale = 24, columns = 4, number_y = 0, tile_radius = 12},
@@ -377,7 +376,6 @@ local function get_art(count)
 end
 
 local custom_dice = {
-	sizes = dice_sides,
 	get_art = get_art,
 	has_size = function(count) return variants[count] ~= nil end,
 }
@@ -504,25 +502,8 @@ if #peeked.side_values > 6 then
 end
 
 local function patch_shop(source)
-	source = replace(source, "local function fudge_price(raw)", [[
-local custom_dice = require("src.custom_dice_mod.dice_art")
-		-- Replace one ordinary slot and put the three test dice together.
-		for i, option in ipairs(dice_options) do
-			if not option.d8 then
-				table.remove(dice_options, i)
-				break
-			end
-		end
-		for i, count in ipairs(custom_dice.sizes) do
-			local values = {}
-			for face = 1, count do values[face] = face end
-			table.insert(dice_options, i, {side_values = values, side_effects = {"bust"}, add_effects = {}})
-		end
-
-		local function fudge_price(raw)]])
-	source = replace(source, "local count = v.d8 and 8 or 6", "local count = v.side_values and #v.side_values or (v.d8 and 8 or 6)")
-	source = replace(source, "(v.d8 and tweaks.d8_shop_price_bonus or 0)", "(count > 6 and tweaks.d8_shop_price_bonus or 0)")
-	source = replace(source, "local cost = fudge_price(raw)", "local cost = custom_dice.has_size(count) and 0 or fudge_price(raw) -- free during testing")
+	local tweaks_import = 'local tweaks = require("src.tweaks")'
+	source = replace(source, tweaks_import, tweaks_import .. '\nlocal custom_dice = require("src.custom_dice_mod.dice_art")')
 	source = replace(source, "local is_d8 = args.d8 or args.ref and #args.ref.dice.side_values == 8", [[
 local values = args.ref and args.ref.dice.side_values or args.side_values
 			local is_custom = values and custom_dice.has_size(#values)
@@ -531,7 +512,108 @@ local values = args.ref and args.ref.dice.side_values or args.side_values
 	source = replace(source, "draw_option_box(self, {\n", [[local count = self.dice and #self.dice.config.side_values
 							draw_option_box(self, {
 ]])
-	return replace(source, "label = s,\n", 'label = custom_dice.has_size(count) and ("d" .. count) or s,\n')
+	source = replace(source, "label = s,\n", 'label = custom_dice.has_size(count) and ("d" .. count) or s,\n')
+	-- The run's shop_done handler pays any leftover change once.
+	return replace(source, [[local owed = math.max(0, ui_money.total_money)
+			e:publish("shop_done", e)
+			for i = 1, math.floor(owed / 5) do k.state:add_coin({ value = 5 }) end
+			for i = 1, owed % 5 do k.state:add_coin({}) end]], [[e:publish("shop_done", e)]])
+end
+
+local function patch_currency(source)
+	local add_gem = assert(source:match("function state:add_gem%(pos%).-\n\tend"))
+	source = replace(source, add_gem, [[local gem_values = {[8] = 20, [10] = 60, [12] = 120, [20] = 240}
+	function state:add_gem(pos, sides)
+		sides = sides or 8
+		local values = {}
+		for i = 1, sides do values[i] = i end
+		local gem = self:add_dice({d8 = sides == 8, side_values = values, side_effects = {"bust"}, pos = pos})
+		gem.dice.sell_cost = gem_values[sides]
+		return gem
+	end]])
+	-- Large payouts skip straight to the existing d8 denomination.
+	source = replace(source, "amount = amount % 20", "amount = amount % 20\n\t\t\tstate:queue_combine_coins()")
+	source = replace(source, "if not v.dice.dead then\n\t\t\t\t\tv.dice.vel:vset(centre)", [[if not v.destroyed and v.dice and not v.dice.dead then
+					v.dice.vel:vset(centre)]])
+	local combine = assert(source:match("function state:combine_coins%(%).-%s+function state:queue_combine_coins%(%).-\n\tend"))
+	source = replace(source, combine, [[local recipes = {
+		{count = 5, coin_head = 2, result = 5},
+		{count = 4, coin_head = 5, result = 8},
+		{count = 3, sides = 8, result = 10},
+		{count = 2, sides = 10, result = 12},
+		{count = 2, sides = 12, result = 20},
+	}
+	local combining_coins, combine_queued = false, false
+
+	local function is_currency(entity, recipe)
+		local die = entity.dice
+		if entity.destroyed or not die or die.dead or die.hp <= 0 or die.rolling or die:points() then return false end
+		if recipe.coin_head then
+			return entity.coin and die.side_values[2] == recipe.coin_head and die.side_effects[2] == "none"
+		end
+		return not entity.coin and not entity.item and #die.side_values == recipe.sides
+			and die.sell_cost == gem_values[recipe.sides]
+	end
+
+	function state:combine_coins()
+		while combining_coins or self.current_shop do async.stall() end
+		combining_coins = true
+		local combined = false
+		for _, recipe in ipairs(recipes) do
+			while true do
+				local group = sequence()
+				for _, entity in ipairs(self.player_dice) do
+					if not entity._merging and is_currency(entity, recipe) then
+						group:push(entity)
+						if #group == recipe.count then break end
+					end
+				end
+				if #group < recipe.count then break end
+
+				local centre = gather_coins(group)
+				local valid = group:all(function(entity)
+					return self.player_dice:contains(entity) and is_currency(entity, recipe)
+				end)
+				if valid then
+					for _, entity in ipairs(group) do self:destroy_dice_or_item(entity) end
+					local small = recipe.result == 5
+					require("src.entities.explosion")(self.k, {
+						pos = centre:copy(),
+						strength = small and 0.8 or 1,
+						screenshake = small and 3 or 4,
+						flash = 0,
+						hop = small and 100 or 150,
+						push = small and 150 or 200,
+					})
+					local result = small and self:add_coin({value = 5, pos = centre, nomerge = true})
+						or self:add_gem(centre, recipe.result)
+					result.dice:text_pop("MERGED")
+					combined = true
+				else
+					for _, entity in ipairs(group) do entity._merging = nil end
+				end
+			end
+		end
+		combining_coins = false
+		return combined
+	end
+
+	function state:queue_combine_coins()
+		if combine_queued then return end
+		combine_queued = true
+		self.k.systems.async:call(function()
+			wait_or_button(SAVE.accessibility.fast_anim and 0.05 or 0.25)
+			while combining_coins or self.current_shop do async.stall() end
+			combine_queued = false
+			self:combine_coins()
+		end)
+	end]])
+	source = replace(source, "for _, v in ipairs(loaded_data.items) do", [[-- Resume any merge that was pending when the run was saved.
+		state:queue_combine_coins()
+		for _, v in ipairs(loaded_data.items) do]])
+	return replace(source, "--shop\n\t\t\t\t\t\t\tlocal shop_entity", [[-- Let a merge finish before taking the shop inventory snapshot.
+							while combining_coins do async.stall() end
+							local shop_entity]])
 end
 
 local function patch_game(source)
@@ -539,6 +621,7 @@ local function patch_game(source)
 local custom_dice = require("src.custom_dice_mod.dice_art")
 		local use_d8_factory = args.d8 or (args.side_values and custom_dice.has_size(#args.side_values))
 		local d = require(use_d8_factory and "src.entities.dice_d8" or "src.entities.dice")(self.k, {]])
+	source = patch_currency(source)
 	return replace(source, "local p = v.dice and v.dice:points()\n\t\t\tif p and r[p] then", ([[
 local p = v.dice and v.dice:points()
 			if p and p <= %d then
