@@ -1,28 +1,28 @@
 # custom-dice-mod
 
-Прототип для Steam-сборки **2026.11.27-76d72f4**. Кости d10, d12 и d20 получаются объединением валюты на столе. В магазине их можно продать по номиналу. На первой грани стоит Bust, все выпавшие значения участвуют в комбинациях.
+Prototype for Steam build **2026.11.27-76d72f4**. Merge currency on the board to create d10, d12, and d20 dice. You can sell them at face value in the shop. Face 1 has the Bust effect, and all roll values count toward combinations.
 
-| Что объединяется | Результат |
+| Merge | Result |
 | --- | --- |
-| 5 монет по 1 ¥ | Монета за 5 ¥ |
-| 4 монеты по 5 ¥ | d8 за 20 ¥ |
-| 3 денежные d8 | d10 за 60 ¥ |
-| 2 денежные d10 | d12 за 120 ¥ |
-| 2 денежные d12 | d20 за 240 ¥ |
+| Five 1 ¥ coins | One 5 ¥ coin |
+| Four 5 ¥ coins | One d8 worth 20 ¥ |
+| Three 20 ¥ d8 dice | One d10 worth 60 ¥ |
+| Two 60 ¥ d10 dice | One d12 worth 120 ¥ |
+| Two 120 ¥ d12 dice | One d20 worth 240 ¥ |
 
-Как и с монетами, для объединения кости должны быть ещё не брошены. Денежный номинал получают только кости, созданные из валюты. Кости, купленные в прошлой версии, можно продолжать использовать в сохранённом забеге со штатной ценой продажи.
+As with coins, dice must be unrolled to merge. Dice created from currency receive the face values listed above. In resumed runs, you can use dice bought in earlier versions and sell them at the regular price.
 
-- **d10** — пентагональный трапецоэдр с гранями-кайтами.
-- **d12** — правильный додекаэдр с пятиугольными гранями.
-- **d20** — правильный икосаэдр с треугольными гранями.
+- The **d10** is a pentagonal trapezohedron with kite-shaped faces.
+- The **d12** is a regular dodecahedron with pentagonal faces.
+- The **d20** is a regular icosahedron with triangular faces.
 
-Форма каждой кости видна на столе и при броске. В просмотре показаны пронумерованные грани этой формы.
+Each die uses its own shape on the board and in the roll animation. The face preview shows every numbered face.
 
-## Установка
+## Installation
 
-Скачай `Custom-Dice-Mod-v0.1.N.zip` из **Releases** и импортируй через Mod Manager или распакуй при закрытой игре в папку сохранений. Архив устанавливает `src/states/load.lua`. Обновлённый Mod Manager показывает мод под именем **custom-dice-mod**.
+Download `Custom-Dice-Mod-v0.1.N.zip` from **Releases**. Import it with Mod Manager, or close the game and extract it into your save folder. The archive installs `src/states/load.lua`. The updated Mod Manager lists it as **custom-dice-mod**.
 
-- Windows — `%APPDATA%\dice_have_no_eyes\`.
-- Steam Proton — `steamapps/compatdata/4535880/pfx/drive_c/users/steamuser/AppData/Roaming/dice_have_no_eyes/` в библиотеке Steam.
+- **Windows** uses `%APPDATA%\dice_have_no_eyes\`.
+- **Steam Proton** uses `steamapps/compatdata/4535880/pfx/drive_c/users/steamuser/AppData/Roaming/dice_have_no_eyes/` in your Steam library.
 
-Чтобы снять мод, сначала закончи сохранённый забег с d10, d12 или d20, затем удали `src/states/load.lua` при закрытой игре. На другой сборке точка входа загружает штатную игру.
+To uninstall, finish any saved run containing a d10, d12, or d20. Close the game and delete `src/states/load.lua` from your save folder. On other builds, the mod entry point loads the original game.
