@@ -252,7 +252,7 @@ local dice_sides = {10, 12, 20}
 local variants = {
 	[10] = {geometry = d10_geometry, scale = 18.9, columns = 5, number_y = 3},
 	[12] = {geometry = dodecahedron_geometry, scale = 24, columns = 4, number_y = 0, tile_radius = 12},
-	[20] = {geometry = icosahedron_geometry, scale = 24, columns = 5, number_y = 4, tile_radius = 14, tile_y = 3},
+	[20] = {geometry = icosahedron_geometry, scale = 24, columns = 5, number_y = 0, tile_radius = 14, tile_y = 3},
 }
 local art_by_size = {}
 local function get_art(count)
@@ -352,14 +352,20 @@ local function get_art(count)
 	graphics.setColor(0, 0, 0, 1)
 	for value = 1, columns do
 		local label = tostring(value)
-		local font_size = #label > 1 and 15 or 16
-		if count == 20 then font_size = font_size - 2 end
+		local double_digit = #label > 1
+		local font_size = double_digit and 15 or 16
+		if count == 20 then font_size = double_digit and 12 or 14 end
 		local font = display:get_font_raw("quicksand_bold", font_size, "normal", true)
 		graphics.setFont(font)
-		local x = (value - 1) * size + math.floor((size - font:getWidth(label)) / 2)
+		-- Leave room for the sloping edges above the middle of the triangle.
+		local width = font:getWidth(label)
+		local scale_x = count == 20 and math.min(1, 10 / width) or 1
+		local inset_x = (size - width * scale_x) / 2
+		if count == 20 then inset_x = inset_x + 0.5 end
+		local x = (value - 1) * size + math.floor(inset_x)
 		for row = 0, rows - 1 do
 			local y = row * size + math.floor((size - font:getHeight()) / 2) + variant.number_y
-			graphics.print(label, x, y)
+			graphics.print(label, x, y, 0, scale_x, 1)
 		end
 	end
 	graphics.pop()
