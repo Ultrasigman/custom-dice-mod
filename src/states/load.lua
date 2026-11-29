@@ -147,8 +147,8 @@ local d10_art
 local function get_d10_art()
 	if d10_art then return d10_art end
 
-	local size = 48
-	local scale = 16.8
+	local size = 52
+	local scale = 18.9
 	local columns, rows = 10, 11
 	local vertices, faces = d10_geometry()
 	local graphics = love.graphics
@@ -211,12 +211,25 @@ local function get_d10_art()
 		end
 	end
 
+	-- Preview faces show a single kite so a neighbour's effect never appears on it.
+	graphics.setCanvas(body)
+	local centre = size / 2
+	local tile = {centre, centre - 12, centre + 12, centre - 1, centre, centre + 12, centre - 12, centre - 1}
+	for i, key in ipairs(face_keys) do
+		graphics.origin()
+		graphics.translate((i - 1) * size, 6 * size)
+		graphics.setColor(colour.unpack_argb(key))
+		graphics.polygon("fill", tile)
+		graphics.setColor(1, 0, 1, 1)
+		graphics.polygon("line", tile)
+	end
+
 	graphics.origin()
 	graphics.setCanvas(pips)
 	graphics.clear(0, 0, 0, 0)
 	graphics.setBlendMode("alpha", "alphamultiply")
 	pips:setFilter("nearest", "nearest")
-	local font = graphics.newFont(14)
+	local font = display:get_font_raw("quicksand_bold", 17, "normal", true)
 	graphics.setFont(font)
 	graphics.setColor(0, 0, 0, 1)
 	for value = 1, columns do
@@ -291,9 +304,7 @@ local function patch_d8(source)
 	source = replace(source, graphics, [[local is_d10 = #e.dice.side_values == 10
 	if not is_d10 then
 		]] .. graphics:gsub("\n\t", "\n\t\t") .. "\n\tend")
-	source = replace(source, "s.uniforms.colour_out1[i] = dice_colours.light_navy", [[local plain = is_d10 and dice_colours.light_cyan or dice_colours.light_navy
-			s.uniforms.colour_out1[i] = plain]])
-	return replace(source, "s.uniforms.colour_out2[i] = dice_colours.light_navy", "s.uniforms.colour_out2[i] = plain")
+	return replace(source, 'if e.dice.side_effects[i] == "none" then', 'if not is_d10 and e.dice.side_effects[i] == "none" then')
 end
 
 local function patch_peek(source)
@@ -304,12 +315,13 @@ if #peeked.side_values > 6 then
 			local is_d10 = #peeked.side_values == 10
 			if is_d10 and not self._gfx.dice_d10 then
 				local art = require("src.custom_dice_mod.d10_art")()
-				self._gfx.dice_d10 = {img = art.body, y_frame = 0, extra_offset = vec2()}
-				self._gfx.pips_d10 = {img = art.pips, y_frame = 6}
-				for _, config in ipairs({self._gfx.dice_d10, self._gfx.pips_d10}) do
-					config.framesize = vec2(config.img:getDimensions()):vdivi(art.layout)
-					config.q = lg.newQuad(0, 0, 0, 0, config.img)
-				end
+				self._gfx.dice_d10 = {
+					img = art.body,
+					y_frame = 6,
+					extra_offset = vec2(),
+					framesize = vec2(art.body:getDimensions()):vdivi(art.layout),
+					q = lg.newQuad(0, 0, 0, 0, art.body),
+				}
 				self.visual_offsets_10 = {}
 				for i = 0, 9 do
 					self.visual_offsets_10[i + 1] = vec2(i % 5 - 2, math.floor(i / 5))
@@ -319,11 +331,23 @@ if #peeked.side_values > 6 then
 				gfx_cfg = self._gfx.dice_d10
 				offsets = self.visual_offsets_10
 			end
-			local face_scale = is_d10 and 0.82 or 1]])
-	source = replace(source, "1, 1,\n\t\t\t\t\tgfx_cfg.framesize.x * 0.5,", "face_scale, face_scale,\n\t\t\t\t\tgfx_cfg.framesize.x * 0.5,")
-	source = replace(source, "1, 1,\n\t\t\t\t\t\tpips_cfg.framesize.x * 0.5,", "face_scale, face_scale,\n\t\t\t\t\t\tpips_cfg.framesize.x * 0.5,")
+			local face_spacing = is_d10 and vec2(26, 26) or self.visual_offset_scale]])
+	source = replace(source, "gfx_cfg.extra_offset) * self.visual_offset_scale", "gfx_cfg.extra_offset) * face_spacing")
+	source = replace(source, "total_offset, self.visual_offset_scale * 0.49", "total_offset, face_spacing * 0.49")
+	source = replace(source, "local text_start_y = 1 * self.visual_offset_scale.y + 25", "local text_start_y = face_spacing.y + 25")
+	source = replace(source, "lg.translate(0, 1 * self.visual_offset_scale.y + 25)", "lg.translate(0, face_spacing.y + 25)")
+	source = replace(source, "if hovered_side then", 'if hovered_side and (not is_d10 or hovered_effect ~= "none") then')
+	source = replace(source, [[display_big_string = ("$value\n$effect"):apply_template({
+					value = value,
+					effect = lines:shift()
+				})]], [[local title = lines:shift()
+				display_big_string = is_d10 and title or ("$value\n$effect"):apply_template({value = value, effect = title})]])
 	return replace(source, "if gfx_cfg == self._gfx.dice then", [[if is_d10 then
-					pips_cfg, pip_col = self._gfx.pips_d10, math.clamp(side_value, 1, 10) - 1
+					lg.setShader()
+					lg.setBlendMode("alpha", "alphamultiply")
+					lg.setColor(table.unpack4(effect == "stuck" and dice_colours.pip_stuck or dice_colours.pip))
+					display:set_font("ui", 18)
+					display:printf(tostring(side_value), -13, -9, 26, "center")
 				elseif gfx_cfg == self._gfx.dice then]])
 end
 
@@ -344,6 +368,7 @@ local function patch_shop(source)
 		local function fudge_price(raw)]])
 	source = replace(source, "local count = v.d8 and 8 or 6", "local count = v.side_values and #v.side_values or (v.d8 and 8 or 6)")
 	source = replace(source, "(v.d8 and tweaks.d8_shop_price_bonus or 0)", "(count > 6 and tweaks.d8_shop_price_bonus or 0)")
+	source = replace(source, "local cost = fudge_price(raw)", "local cost = count == 10 and 0 or fudge_price(raw) -- free during testing")
 	source = replace(source, "local is_d8 = args.d8 or args.ref and #args.ref.dice.side_values == 8", [[
 local values = args.ref and args.ref.dice.side_values or args.side_values
 			local is_d10 = values and #values == 10
