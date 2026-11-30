@@ -1,6 +1,6 @@
 -- custom-dice-mod for Dice Have No Eyes.
 -- Mod Name: custom-dice-mod
-local supported_build = "2026.11.27-76d72f4"
+local supported_build = "2026.11.30-aa562bc"
 local entry_path = "src/states/load.lua"
 
 local function uint_le(bytes, offset, length)

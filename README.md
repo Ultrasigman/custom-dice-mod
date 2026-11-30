@@ -1,6 +1,6 @@
 # custom-dice-mod
 
-Prototype for Steam build **2026.11.27-76d72f4**. Merge currency on the board to create d10, d12, and d20 dice. You can sell them at face value in the shop. Face 1 has the Bust effect, and all roll values count toward combinations.
+Prototype for Steam build **2026.11.30-aa562bc**. Merge currency on the board to create d10, d12, and d20 dice. You can sell them at face value in the shop. Face 1 has the Bust effect, and all roll values count toward combinations.
 
 | Merge | Result |
 | --- | --- |
