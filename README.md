@@ -25,4 +25,4 @@ Download `Custom-Dice-Mod-v0.1.N.zip` from **Releases**. Import it with Mod Mana
 - **Windows** uses `%APPDATA%\dice_have_no_eyes\`.
 - **Steam Proton** uses `steamapps/compatdata/4535880/pfx/drive_c/users/steamuser/AppData/Roaming/dice_have_no_eyes/` in your Steam library.
 
-To uninstall, finish any saved run containing a d10, d12, or d20. Close the game and delete `src/states/load.lua` from your save folder. On other builds, the mod entry point loads the original game.
+To uninstall, finish any saved run containing a d10, d12, or d20. Close the game and delete `src/states/load.lua` from your save folder. The entry point loads the original game if patch preparation fails.

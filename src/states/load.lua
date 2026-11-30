@@ -687,15 +687,14 @@ local function enable(patches)
 end
 
 local boot = assert(loadstring(original_entry(), "@" .. entry_path))
-if BUILD_ID == supported_build then
-	local ok, patches = pcall(prepare_patches)
-	if ok then
-		enable(patches)
-		print("custom-dice-mod enabled for " .. BUILD_ID)
-	else
-		print("custom-dice-mod skipped: " .. tostring(patches))
-	end
+if BUILD_ID ~= supported_build then
+	print("custom-dice-mod was tested on " .. supported_build .. ", running on " .. tostring(BUILD_ID))
+end
+local ok, patches = pcall(prepare_patches)
+if ok then
+	enable(patches)
+	print("custom-dice-mod enabled for " .. tostring(BUILD_ID))
 else
-	print("custom-dice-mod uses the original game for build " .. tostring(BUILD_ID))
+	print("custom-dice-mod skipped: " .. tostring(patches))
 end
 return boot(...)
